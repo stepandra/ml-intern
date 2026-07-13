@@ -32,6 +32,15 @@ def _resolve_hf_router_token(session_hf_token: str | None = None) -> str | None:
 # ``extra_body`` field. The probe cascade walks down when a provider rejects
 # an accepted-looking value, so this stays intentionally small and generic.
 _HF_EFFORTS = {"low", "medium", "high"}
+_OPENAI_COMPAT_EFFORTS = {
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "default",
+}
 
 
 def _hf_router_effort_level(reasoning_effort: str) -> str:
@@ -59,11 +68,6 @@ def _resolve_local_model_params(
     reasoning_effort: str | None = None,
     strict: bool = False,
 ) -> dict:
-    if reasoning_effort and strict:
-        raise UnsupportedEffortError(
-            "Local OpenAI-compatible endpoints don't accept reasoning_effort"
-        )
-
     local_name = local_model_name(model_name)
     if local_name is None:
         raise ValueError(f"Unsupported local model id: {model_name}")
@@ -75,16 +79,44 @@ def _resolve_local_model_params(
         or os.environ.get(LOCAL_MODEL_BASE_URL_ENV)
         or provider["base_url_default"]
     )
+    if not raw_base:
+        raise ValueError(
+            f"{provider['base_url_env']} is required for model {model_name!r}"
+        )
+
+    supports_reasoning_effort = provider.get("supports_reasoning_effort") == "true"
+    if reasoning_effort and not supports_reasoning_effort and strict:
+        raise UnsupportedEffortError(
+            "Local OpenAI-compatible endpoints don't accept reasoning_effort"
+        )
+    if (
+        reasoning_effort
+        and supports_reasoning_effort
+        and reasoning_effort not in _OPENAI_COMPAT_EFFORTS
+        and strict
+    ):
+        raise UnsupportedEffortError(
+            f"OpenAI-compatible gateway doesn't accept effort={reasoning_effort!r}"
+        )
+
     api_key = (
         os.environ.get(provider["api_key_env"])
         or os.environ.get(LOCAL_MODEL_API_KEY_ENV)
         or LOCAL_MODEL_API_KEY_DEFAULT
     )
-    return {
-        "model": f"openai/{local_name}",
+    litellm_provider = provider.get("litellm_provider", "openai")
+    params: dict = {
+        "model": f"{litellm_provider}/{local_name}",
         "api_base": _local_api_base(raw_base),
         "api_key": api_key,
     }
+    if (
+        reasoning_effort
+        and supports_reasoning_effort
+        and reasoning_effort in _OPENAI_COMPAT_EFFORTS
+    ):
+        params["reasoning_effort"] = reasoning_effort
+    return params
 
 
 def _resolve_llm_params(
@@ -101,6 +133,11 @@ def _resolve_llm_params(
       selects a configurable localhost base URL, and the model suffix is sent
       to LiteLLM as ``openai/<model>``. These endpoints don't receive
       ``reasoning_effort``.
+
+    • ``openai-compat/<model>`` — a generic OpenAI-compatible Chat Completions
+      gateway selected by ``OPENAI_COMPAT_BASE_URL`` and
+      ``OPENAI_COMPAT_API_KEY``. Reasoning effort is forwarded when it uses an
+      OpenAI-compatible value.
 
     • Anything else is treated as an HF Router id. We hit the auto-routing
       OpenAI-compatible endpoint at ``https://router.huggingface.co/v1``.
@@ -131,7 +168,7 @@ def _resolve_llm_params(
 
     hf_model = normalized_model
     api_key = _resolve_hf_router_token(session_hf_token)
-    params = {
+    params: dict = {
         "model": f"openai/{hf_model}",
         "api_base": HF_ROUTER_BASE_URL,
         "api_key": api_key,

@@ -21,10 +21,17 @@ LOCAL_MODEL_PROVIDERS: dict[str, dict[str, str]] = {
         "base_url_default": "http://localhost:8080",
         "api_key_env": "LLAMACPP_API_KEY",
     },
+    "openai-compat/": {
+        "base_url_env": "OPENAI_COMPAT_BASE_URL",
+        "base_url_default": "",
+        "api_key_env": "OPENAI_COMPAT_API_KEY",
+        "litellm_provider": "openai_like",
+        "supports_reasoning_effort": "true",
+    },
 }
 
 LOCAL_MODEL_PREFIXES = tuple(LOCAL_MODEL_PROVIDERS)
-RESERVED_LOCAL_MODEL_PREFIXES = ("openai-compat/",)
+RESERVED_LOCAL_MODEL_PREFIXES: tuple[str, ...] = ()
 LOCAL_MODEL_BASE_URL_ENV = "LOCAL_LLM_BASE_URL"
 LOCAL_MODEL_API_KEY_ENV = "LOCAL_LLM_API_KEY"
 LOCAL_MODEL_API_KEY_DEFAULT = "sk-local-no-key-required"

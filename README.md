@@ -77,6 +77,7 @@ server first, then select it with a provider-specific model prefix:
 ```bash
 ml-intern --model ollama/llama3.1:8b "your prompt"
 ml-intern --model vllm/meta-llama/Llama-3.1-8B-Instruct "your prompt"
+ml-intern --model openai-compat/gpt-5.6-sol "your prompt"
 ```
 
 Inside interactive mode, switch with `/model`:
@@ -88,7 +89,21 @@ Inside interactive mode, switch with `/model`:
 ```
 
 Supported local prefixes are `ollama/`, `vllm/`, `lm_studio/`, and
-`llamacpp/`.
+`llamacpp/`. Use `openai-compat/` for any configured OpenAI-compatible gateway:
+
+```bash
+OPENAI_COMPAT_BASE_URL=https://localhost:8317
+OPENAI_COMPAT_API_KEY=<gateway-api-key>
+ML_INTERN_DEFAULT_MODEL_ID=openai-compat/gpt-5.6-sol
+```
+
+The gateway API key is used only for inference. It is not reused as an HF token.
+Keep it in `.env` or your process environment; never commit it. For a private
+local CA, point `SSL_CERT_FILE` at a CA bundle trusted by Python; prefer a bundle
+that combines the private CA with the standard public roots instead of disabling
+TLS verification.
+
+The provider-specific local runtimes can also share one endpoint:
 
 ```bash
 LOCAL_LLM_BASE_URL=http://localhost:8000
@@ -99,7 +114,8 @@ Set `LOCAL_LLM_BASE_URL` and optional `LOCAL_LLM_API_KEY` to use one shared
 local endpoint, or override a specific provider with its matching `*_BASE_URL`
 / `*_API_KEY` variable, such as `OLLAMA_BASE_URL` or `VLLM_API_KEY`.
 Provider-specific variables take precedence over the shared local variables.
-Base URLs may include or omit `/v1`.
+`OPENAI_COMPAT_BASE_URL` is required for `openai-compat/` unless the shared
+`LOCAL_LLM_BASE_URL` is set. Base URLs may include or omit `/v1`.
 
 **CLI tool runtime:**
 

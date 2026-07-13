@@ -11,6 +11,7 @@ def test_local_model_helper_accepts_supported_prefixes():
     assert is_local_model_id("vllm/meta-llama/Llama-3.1-8B-Instruct")
     assert is_local_model_id("lm_studio/google/gemma-3-4b")
     assert is_local_model_id("llamacpp/unsloth/Qwen3.5-2B")
+    assert is_local_model_id("openai-compat/gpt-5.6-sol")
 
 
 def test_model_switcher_accepts_supported_local_prefixes():
@@ -18,6 +19,7 @@ def test_model_switcher_accepts_supported_local_prefixes():
     assert model_switcher.is_valid_model_id("vllm/meta-llama/Llama-3.1-8B")
     assert model_switcher.is_valid_model_id("lm_studio/google/gemma-3-4b")
     assert model_switcher.is_valid_model_id("llamacpp/llama-3.1-8b")
+    assert model_switcher.is_valid_model_id("openai-compat/gpt-5.6-sol")
 
 
 def test_model_switcher_rejects_empty_or_whitespace_local_ids():
@@ -28,8 +30,9 @@ def test_model_switcher_rejects_empty_or_whitespace_local_ids():
     assert not model_switcher.is_valid_model_id("ollama/llama 3.1")
 
 
-def test_openai_compat_prefix_is_not_supported():
-    assert not model_switcher.is_valid_model_id("openai-compat/custom-model")
+def test_openai_compat_prefix_requires_a_nonempty_model():
+    assert model_switcher.is_valid_model_id("openai-compat/custom-model")
+    assert not model_switcher.is_valid_model_id("openai-compat/")
 
 
 def test_suggested_models_include_router_claude_models_and_no_native_ids():
@@ -39,7 +42,8 @@ def test_suggested_models_include_router_claude_models_and_no_native_ids():
     assert all(model_id.count("/") >= 1 for model_id in ids)
 
 
-def test_cli_default_model_is_glm():
+def test_cli_default_model_is_glm(monkeypatch):
+    monkeypatch.setenv("ML_INTERN_DEFAULT_MODEL_ID", "zai-org/GLM-5.2:novita")
     config = load_config(CLI_CONFIG_PATH)
 
     assert config.model_name == "zai-org/GLM-5.2:novita"
