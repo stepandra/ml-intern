@@ -12,6 +12,7 @@ from typing import Any, Optional
 
 from agent.config import load_config
 from agent.core.agent_loop import process_submission
+from agent.core.local_models import is_local_model_id
 from agent.core.model_ids import (
     GLM_52_MODEL_ID,
     is_known_router_model_id,
@@ -266,7 +267,9 @@ class SessionManager:
         model: str | None,
     ) -> str:
         normalized = strip_huggingface_model_prefix(model)
-        if normalized and is_known_router_model_id(normalized):
+        if normalized and (
+            is_known_router_model_id(normalized) or is_local_model_id(normalized)
+        ):
             return normalized
 
         fallback_model = GLM_52_MODEL_ID

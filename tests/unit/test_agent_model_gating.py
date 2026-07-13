@@ -104,7 +104,7 @@ async def test_llm_health_skips_router_probe_without_token(monkeypatch):
     )
 
     assert response.status == "skipped"
-    assert response.model == agent.DEFAULT_MODEL_ID
+    assert response.model == agent.CLAUDE_OPUS_48_MODEL_ID
 
 
 @pytest.mark.asyncio

@@ -79,6 +79,7 @@ def test_huggingface_prefix_is_stripped_for_router_calls():
 
 def test_resolve_ollama_params_adds_v1_and_uses_default_key(monkeypatch):
     monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
+    monkeypatch.delenv("LOCAL_LLM_API_KEY", raising=False)
     monkeypatch.setenv("OLLAMA_BASE_URL", "http://localhost:11434")
 
     params = _resolve_llm_params("ollama/llama3.1:8b")
@@ -92,6 +93,7 @@ def test_resolve_ollama_params_adds_v1_and_uses_default_key(monkeypatch):
 
 def test_resolve_vllm_params_keeps_existing_v1_and_trims_slash(monkeypatch):
     monkeypatch.delenv("VLLM_API_KEY", raising=False)
+    monkeypatch.delenv("LOCAL_LLM_API_KEY", raising=False)
     monkeypatch.setenv("VLLM_BASE_URL", "http://localhost:8000/v1/")
 
     params = _resolve_llm_params("vllm/meta-llama/Llama-3.1-8B-Instruct")
@@ -154,8 +156,30 @@ def test_local_params_drop_reasoning_effort_in_non_strict_mode():
     assert "extra_body" not in params
 
 
-def test_openai_compat_prefix_is_not_a_local_escape_hatch():
-    with pytest.raises(ValueError, match="Unsupported local model id"):
+def test_openai_compat_params_use_dedicated_gateway_env(monkeypatch):
+    monkeypatch.setenv("OPENAI_COMPAT_BASE_URL", "https://localhost:8317/v1/")
+    monkeypatch.setenv("OPENAI_COMPAT_API_KEY", "gateway-secret")
+
+    params = _resolve_llm_params(
+        "openai-compat/gpt-5.6-sol",
+        session_hf_token="hf-token-must-not-leak",
+        reasoning_effort="high",
+        strict=True,
+    )
+
+    assert params == {
+        "model": "openai_like/gpt-5.6-sol",
+        "api_base": "https://localhost:8317/v1",
+        "api_key": "gateway-secret",
+        "reasoning_effort": "high",
+    }
+
+
+def test_openai_compat_requires_a_configured_base_url(monkeypatch):
+    monkeypatch.delenv("OPENAI_COMPAT_BASE_URL", raising=False)
+    monkeypatch.delenv("LOCAL_LLM_BASE_URL", raising=False)
+
+    with pytest.raises(ValueError, match="OPENAI_COMPAT_BASE_URL"):
         _resolve_llm_params("openai-compat/custom-model")
 
 

@@ -53,7 +53,7 @@ from session_manager import (
 
 from agent.core.hf_access import get_jobs_access
 from agent.core.hf_tokens import resolve_hf_request_token
-from agent.core.local_models import local_model_provider
+from agent.core.local_models import is_local_model_id, local_model_provider
 from agent.core.llm_params import _resolve_llm_params
 from agent.core.model_ids import (
     CLAUDE_OPUS_48_MODEL_ID,
@@ -117,6 +117,7 @@ def _schedule_usage_refresh_and_upload(
 
 
 def _available_models() -> list[dict[str, Any]]:
+    configured_default = session_manager.config.model_name
     models = [
         {
             "id": CLAUDE_OPUS_48_MODEL_ID,
@@ -137,13 +138,22 @@ def _available_models() -> list[dict[str, Any]]:
         {
             "id": DEFAULT_MODEL_ID,
             "label": "GLM 5.2",
-            "recommended": True,
+            "recommended": configured_default == DEFAULT_MODEL_ID,
         },
         {
             "id": DEEPSEEK_V4_PRO_MODEL_ID,
             "label": "DeepSeek V4 Pro",
         },
     ]
+    if configured_default not in {model["id"] for model in models}:
+        models.insert(
+            0,
+            {
+                "id": configured_default,
+                "label": configured_default.removeprefix("openai-compat/"),
+                "recommended": True,
+            },
+        )
     return models
 
 
@@ -155,19 +165,19 @@ def _valid_model_ids() -> set[str]:
 
 
 def _validate_model_id(model_id: str | None) -> None:
-    if not model_id or model_id in _valid_model_ids():
+    if not model_id or model_id in _valid_model_ids() or is_local_model_id(model_id):
         return
     raise HTTPException(status_code=400, detail=f"Unknown model: {model_id}")
 
 
 def _default_model() -> str:
-    return DEFAULT_MODEL_ID
+    return session_manager.config.model_name
 
 
 def _model_override_for_new_session(requested_model: str | None) -> str | None:
     """Return the model override to use when creating a new session.
 
-    Explicit model requests are honored. Empty web requests default to GLM 5.2.
+    Explicit model requests are honored. Empty web requests use server config.
     """
     return requested_model or _default_model()
 
